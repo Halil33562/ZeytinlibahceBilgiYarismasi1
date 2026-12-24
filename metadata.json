@@ -1,0 +1,6 @@
+{
+  "name": "Zeytinlibahçe Ticaret MTAL — Analiz & Logo Stüdyosu",
+  "description": "Zeytinlibahçe Bilgi Yarışması projesi için 100 kullanıcı stres analizi, mimari özet ve arka plansız okul + MEB logolu kurumsal başlık PNG üretim stüdyosu.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
