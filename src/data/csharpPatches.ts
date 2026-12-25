@@ -95,17 +95,24 @@ export const CSHARP_PATCHES: CSharpPatchItem[] = [
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <!-- Üst Kurumsal Bar: MEB Logosu + Büyük Şeffaf Okul Logosu + Tam Okul Adı -->
-        <Border Grid.Row="0" Background="{DynamicResource LacivertFirca}" Padding="20,10" Visibility="{Binding UstBarGorunur, Converter={StaticResource BoolVis}}">
+        <!-- Üst Kurumsal Bar: Banner Arka Planlı Tek Birleşik Bar + MEB & Büyük Okul Logosu + Büyük Tam Okul Adı -->
+        <Border Grid.Row="0" Padding="22,12" BorderBrush="#D9A441" BorderThickness="0,2,0,2" Visibility="{Binding UstBarGorunur, Converter={StaticResource BoolVis}}">
+            <Border.Background>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                    <GradientStop Color="#0B1324" Offset="0.0" />
+                    <GradientStop Color="#16284C" Offset="0.5" />
+                    <GradientStop Color="#0B1324" Offset="1.0" />
+                </LinearGradientBrush>
+            </Border.Background>
             <Grid>
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <!-- Resmi MEB Logosu (Dairesel Beyaz Mühür Zeminli) -->
                     <Border Background="White"
-                            Width="46"
-                            Height="46"
-                            CornerRadius="23"
+                            Width="54"
+                            Height="54"
+                            CornerRadius="27"
                             Padding="3"
-                            Margin="0,0,12,0"
+                            Margin="0,0,14,0"
                             VerticalAlignment="Center"
                             Visibility="{Binding Tema.UstBarLogoGoster, Converter={StaticResource BoolVis}}">
                         <Image Source="pack://application:,,,/Varliklar/meb_logosu.png"
@@ -113,32 +120,33 @@ export const CSHARP_PATCHES: CSharpPatchItem[] = [
                                RenderOptions.BitmapScalingMode="HighQuality" />
                     </Border>
 
-                    <!-- Arka Plansız Büyütülmüş Okul Logosu (Beyaz Kutu Yok) -->
+                    <!-- Arka Plansız Büyütülmüş Okul Logosu (İç Oval Parlak Beyaz, Dış Köşeler Şeffaf) -->
                     <Image Source="{Binding Tema.LogoKaynagi}"
-                           Height="48"
+                           Height="54"
                            Stretch="Uniform"
-                           Margin="0,0,14,0"
+                           Margin="0,0,16,0"
                            VerticalAlignment="Center"
                            RenderOptions.BitmapScalingMode="HighQuality"
                            Visibility="{Binding Tema.UstBarLogoGoster, Converter={StaticResource BoolVis}}" />
 
-                    <!-- İnce Ayırıcı Çizgi -->
-                    <Border Width="1" Height="34" Background="#334155" Margin="0,0,14,0" VerticalAlignment="Center" />
+                    <!-- Altın İnce Ayırıcı Çizgi -->
+                    <Border Width="1.5" Height="40" Background="#475569" Margin="0,0,16,0" VerticalAlignment="Center" />
 
-                    <!-- Resmi MEB Üst İbaresi + Okulun Tam Adı -->
+                    <!-- Büyütülmüş Resmi MEB Üst İbaresi + Okulun Tam Adı -->
                     <StackPanel VerticalAlignment="Center">
                         <TextBlock Text="T.C. MİLLÎ EĞİTİM BAKANLIĞI"
                                    Foreground="#FCD34D"
                                    FontWeight="Bold"
-                                   FontSize="10.5" />
+                                   FontSize="12.5" />
                         <TextBlock Text="{Binding Tema.KurumAdi}"
                                    Foreground="White"
-                                   FontWeight="Bold"
-                                   FontSize="14.5" />
+                                   FontWeight="ExtraBold"
+                                   FontSize="17.5"
+                                   Margin="0,1,0,0" />
                     </StackPanel>
 
-                    <Border Background="#334155" CornerRadius="5" Padding="10,4" Margin="16,0,0,0" VerticalAlignment="Center">
-                        <TextBlock Text="{Binding KullaniciEtiketi}" Foreground="White" FontSize="12" FontWeight="SemiBold" />
+                    <Border Background="#334155" CornerRadius="6" Padding="11,5" Margin="18,0,0,0" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding KullaniciEtiketi}" Foreground="White" FontSize="12.5" FontWeight="SemiBold" />
                     </Border>
                 </StackPanel>
 
@@ -150,12 +158,12 @@ export const CSHARP_PATCHES: CSharpPatchItem[] = [
                             Foreground="#A7F3D0"
                             BorderThickness="0"
                             FontWeight="SemiBold"
-                            FontSize="12"
-                            Padding="12,5"
+                            FontSize="12.5"
+                            Padding="13,6"
                             Margin="0,0,10,0"
                             Cursor="Hand" />
-                    <Border Background="{DynamicResource ZeytinYesilFirca}" CornerRadius="5" Padding="10,4" Margin="0,0,10,0">
-                        <TextBlock Text="{Binding BaglantiDurumu}" Foreground="White" FontSize="12" FontWeight="SemiBold" />
+                    <Border Background="{DynamicResource ZeytinYesilFirca}" CornerRadius="6" Padding="11,5" Margin="0,0,10,0">
+                        <TextBlock Text="{Binding BaglantiDurumu}" Foreground="White" FontSize="12.5" FontWeight="SemiBold" />
                     </Border>
                     <Button Content="Çıkış"
                             Command="{Binding CikisYapCommand}"
@@ -164,7 +172,7 @@ export const CSHARP_PATCHES: CSharpPatchItem[] = [
                             BorderBrush="#64748B"
                             BorderThickness="1"
                             Foreground="White"
-                            Padding="12,5"
+                            Padding="13,6"
                             Cursor="Hand" />
                 </StackPanel>
             </Grid>
@@ -177,10 +185,10 @@ export const CSHARP_PATCHES: CSharpPatchItem[] = [
         <Border Grid.Row="2" Padding="18,4,20,8" Background="Transparent"
                 Visibility="{Binding Tema.ImzaGoster, Converter={StaticResource BoolVis}}">
             <TextBlock Text="{Binding Tema.ImzaMetni}"
-                       FontSize="13"
+                       FontSize="15.5"
                        FontWeight="SemiBold"
                        Foreground="{StaticResource ImzaMetinFirca}"
-                       Opacity="0.88"
+                       Opacity="0.92"
                        HorizontalAlignment="Right" />
         </Border>
     </Grid>

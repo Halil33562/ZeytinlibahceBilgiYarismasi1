@@ -2,6 +2,7 @@ export type BgRemoveMode = 'flood-fill' | 'global-white' | 'none';
 export type MebStyle = 'white-circle' | 'transparent-red' | 'white-mono';
 export type BannerLayout = 'horizontal-bar' | 'formal-header' | 'school-only';
 export type PreviewBackdrop = 'navy' | 'checkerboard' | 'light';
+export type BannerTheme = 'navy-gold' | 'olive-navy' | 'meb-crimson';
 
 export interface LogoStudioConfig {
   bgRemoveMode: BgRemoveMode;
@@ -20,6 +21,10 @@ export interface LogoStudioConfig {
   showSubtitle: boolean;
   backdrop: PreviewBackdrop;
   exportScale: 2 | 3;
+  includeBannerInExe: boolean;
+  bannerTheme: BannerTheme;
+  bannerEventText: string;
+  bannerHeightPx: number;
 }
 
 export const DEFAULT_LOGO_CONFIG: LogoStudioConfig = {
@@ -39,6 +44,10 @@ export const DEFAULT_LOGO_CONFIG: LogoStudioConfig = {
   showSubtitle: false,
   backdrop: 'navy',
   exportScale: 3,
+  includeBannerInExe: true,
+  bannerTheme: 'navy-gold',
+  bannerEventText: 'GERÇEK ZAMANLI BİLGİ YARIŞMASI · MERSİN',
+  bannerHeightPx: 92,
 };
 
 export function loadImage(src: string): Promise<HTMLImageElement> {
@@ -205,6 +214,18 @@ export function processSchoolLogoCanvas(
   if (cctx) {
     cctx.imageSmoothingEnabled = true;
     cctx.imageSmoothingQuality = 'high';
+
+    // Paint a crisp pure-white oval inside the crest's gold ring so ZTL / 1943 / MERSİN
+    // stay 100% bright & legible on dark navy headers while the 4 outer corners remain transparent.
+    if (options.mode === 'flood-fill') {
+      cctx.save();
+      cctx.beginPath();
+      cctx.ellipse(sw / 2, sh / 2, sw * 0.455, sh * 0.445, 0, 0, Math.PI * 2);
+      cctx.fillStyle = '#FFFFFF';
+      cctx.fill();
+      cctx.restore();
+    }
+
     cctx.drawImage(work, sx, sy, sw, sh, 0, 0, sw, sh);
   }
   return cropped;
@@ -462,6 +483,128 @@ export function renderInstitutionalBannerCanvas(
     ctx.fillStyle = secondaryText;
     ctx.fillText(config.subtitle, cursorX, yPos);
   }
+
+  return canvas;
+}
+
+export function renderWideBannerCanvas(
+  schoolCanvas: HTMLCanvasElement,
+  mebImg: HTMLImageElement | null,
+  config: LogoStudioConfig
+): HTMLCanvasElement {
+  const scale = config.exportScale;
+  const width = 1440;
+  const height = 180;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = width * scale;
+  canvas.height = height * scale;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return canvas;
+
+  ctx.scale(scale, scale);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+
+  // Background palette by theme
+  const grad = ctx.createLinearGradient(0, 0, width, height);
+  let accentGold = '#F59E0B';
+  let topLineColor = '#FCD34D';
+  let subLineColor = '#CBD5E1';
+
+  if (config.bannerTheme === 'olive-navy') {
+    grad.addColorStop(0, '#0F172A');
+    grad.addColorStop(0.5, '#14332A');
+    grad.addColorStop(1, '#0F172A');
+    accentGold = '#D97706';
+    topLineColor = '#A7F3D0';
+    subLineColor = '#E2E8F0';
+  } else if (config.bannerTheme === 'meb-crimson') {
+    grad.addColorStop(0, '#18181B');
+    grad.addColorStop(0.5, '#7F1D1D');
+    grad.addColorStop(1, '#18181B');
+    accentGold = '#FBBF24';
+    topLineColor = '#FDE68A';
+    subLineColor = '#F1F5F9';
+  } else {
+    // navy-gold (default institutional MEB/school palette)
+    grad.addColorStop(0, '#0B1324');
+    grad.addColorStop(0.5, '#16284C');
+    grad.addColorStop(1, '#0B1324');
+    accentGold = '#D9A441';
+    topLineColor = '#FCD34D';
+    subLineColor = '#CBD5E1';
+  }
+
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, width, height);
+
+  // Subtle architectural geometric accent lines
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.06)';
+  ctx.lineWidth = 1;
+  for (let x = 220; x < width - 220; x += 64) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x + 40, height);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // Crisp top & bottom gold trim hairlines
+  ctx.fillStyle = accentGold;
+  ctx.fillRect(0, 0, width, 3);
+  ctx.fillRect(0, height - 3, width, 3);
+
+  // Left: Official MEB circular seal
+  const mebSize = 114;
+  if (mebImg) {
+    const mebCanvas = processMebLogoCanvas(mebImg, config.mebStyle, mebSize * scale);
+    ctx.drawImage(mebCanvas, 52, (height - mebSize) / 2, mebSize, mebSize);
+  }
+
+  // Right: Enlarged transparent school oval crest
+  const schoolAspect = schoolCanvas.width / Math.max(1, schoolCanvas.height);
+  const schoolH = 118;
+  const schoolW = Math.round(schoolH * schoolAspect);
+  ctx.drawImage(schoolCanvas, width - 52 - schoolW, (height - schoolH) / 2, schoolW, schoolH);
+
+  // Center: 3-line institutional typography
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  const centerX = width / 2;
+
+  ctx.font = '700 15px "Plus Jakarta Sans", system-ui, sans-serif';
+  ctx.fillStyle = topLineColor;
+  ctx.fillText(config.topLabel || 'T.C. MİLLÎ EĞİTİM BAKANLIĞI', centerX, 50);
+
+  // Fit school title cleanly within center safe zone
+  const safeMaxW = width - 480;
+  let titleSize = 27;
+  ctx.font = `800 ${titleSize}px "Plus Jakarta Sans", system-ui, sans-serif`;
+  while (titleSize > 17 && ctx.measureText(config.schoolTitle).width > safeMaxW) {
+    titleSize -= 1;
+    ctx.font = `800 ${titleSize}px "Plus Jakarta Sans", system-ui, sans-serif`;
+  }
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillText(config.schoolTitle, centerX, 92);
+
+  // Subtle decorative hairline between school title & event text
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(centerX - 140, 117);
+  ctx.lineTo(centerX + 140, 117);
+  ctx.stroke();
+
+  ctx.font = '600 14px "Public Sans", system-ui, sans-serif';
+  ctx.fillStyle = subLineColor;
+  ctx.fillText(
+    config.bannerEventText.trim() || 'GERÇEK ZAMANLI BİLGİ YARIŞMASI · MERSİN',
+    centerX,
+    138
+  );
 
   return canvas;
 }

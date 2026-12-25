@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Download, Image as ImageIcon, RotateCcw, SlidersHorizontal, Upload } from 'lucide-react';
+import { Check, Copy, Download, Image as ImageIcon, RotateCcw, SlidersHorizontal, Upload, Zap } from 'lucide-react';
 import {
   BannerLayout,
+  BannerTheme,
   BgRemoveMode,
   LogoStudioConfig,
   MebStyle,
@@ -11,7 +12,9 @@ import {
   processMebLogoCanvas,
   processSchoolLogoCanvas,
   renderInstitutionalBannerCanvas,
+  renderWideBannerCanvas,
 } from '../utils/logoProcessor';
+import { downloadAutoUpdatePs1 } from '../utils/installerScript';
 
 interface LogoStudioViewProps {
   config: LogoStudioConfig;
@@ -35,6 +38,7 @@ export const LogoStudioView: React.FC<LogoStudioViewProps> = ({
 
   const previewCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const cleanLogoPreviewRef = useRef<HTMLCanvasElement | null>(null);
+  const wideBannerPreviewRef = useRef<HTMLCanvasElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
@@ -97,6 +101,11 @@ export const LogoStudioView: React.FC<LogoStudioViewProps> = ({
     ctx.drawImage(renderedBannerCanvas, 0, 0);
   }, [renderedBannerCanvas]);
 
+  const wideBannerCanvas = useMemo(() => {
+    if (!cleanedSchoolCanvas) return null;
+    return renderWideBannerCanvas(cleanedSchoolCanvas, mebImg, config);
+  }, [cleanedSchoolCanvas, mebImg, config]);
+
   // Draw isolated cleaned school logo onto comparison preview canvas
   useEffect(() => {
     const dest = cleanLogoPreviewRef.current;
@@ -108,6 +117,18 @@ export const LogoStudioView: React.FC<LogoStudioViewProps> = ({
     ctx.clearRect(0, 0, dest.width, dest.height);
     ctx.drawImage(cleanedSchoolCanvas, 0, 0);
   }, [cleanedSchoolCanvas]);
+
+  // Draw wide institutional banner preview
+  useEffect(() => {
+    const dest = wideBannerPreviewRef.current;
+    if (!dest || !wideBannerCanvas) return;
+    dest.width = wideBannerCanvas.width;
+    dest.height = wideBannerCanvas.height;
+    const ctx = dest.getContext('2d');
+    if (!ctx) return;
+    ctx.clearRect(0, 0, dest.width, dest.height);
+    ctx.drawImage(wideBannerCanvas, 0, 0);
+  }, [wideBannerCanvas]);
 
   const markDownloaded = (key: string) => {
     setDownloadedKey(key);
@@ -157,8 +178,36 @@ export const LogoStudioView: React.FC<LogoStudioViewProps> = ({
     markDownloaded('meb-only');
   };
 
+  const handleExportWideBanner = () => {
+    if (!wideBannerCanvas) return;
+    downloadCanvasAsPng(wideBannerCanvas, 'kurumsal_banner.png');
+    markDownloaded('wide-banner');
+  };
+
+  const handleDownloadAutoUpdater = () => {
+    if (!cleanedSchoolCanvas) return;
+    downloadAutoUpdatePs1({
+      cleanedSchoolCanvas,
+      wideBannerCanvas,
+      includeBannerInExe: config.includeBannerInExe,
+      bannerHeightPx: config.bannerHeightPx,
+      schoolTitle: config.schoolTitle,
+      topLabel: config.topLabel,
+    });
+    markDownloaded('auto-updater');
+  };
+
+  const handleCopyRunCmd = async () => {
+    try {
+      await navigator.clipboard.writeText('powershell -ExecutionPolicy Bypass -File .\\herseyi_guncelle.ps1');
+      markDownloaded('run-cmd');
+    } catch {
+      // ignore clipboard errors
+    }
+  };
+
   useEffect(() => {
-    onRegisterExport(handleExportTransparentHeader);
+    onRegisterExport(handleDownloadAutoUpdater);
   });
 
   const handleCustomLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -224,6 +273,55 @@ export const LogoStudioView: React.FC<LogoStudioViewProps> = ({
           >
             <RotateCcw className="h-3.5 w-3.5" />
             Sıfırla
+          </button>
+        </div>
+      </div>
+
+      {/* One-Click Auto-Updater Strip */}
+      <div className="rounded-xl border border-slate-200 bg-slate-50 p-5 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <div className="space-y-1">
+          <p className="text-xs font-semibold text-[#1E3A8A]">
+            Tek Dosya Otomatik Güncelleyici · Kodla Uğraşmadan TekExe Oluştur
+          </p>
+          <p className="text-sm font-bold text-slate-900">
+            Şeffaf okul logosunu, MEB logosunu, tam okul adını ve yeni TekExe\Istemci.exe dosyasını tek seferde kur
+          </p>
+          <p className="text-xs text-slate-600">
+            1) Sağdaki butonla <span className="font-mono font-semibold text-slate-800">herseyi_guncelle.ps1</span>{' '}
+            dosyasını indirip <span className="font-mono">ZeytinlibahceBilgiYarismasi</span> klasörüne bırak. 2) VS
+            Code terminalinde alttaki tek satırı çalıştır — yeni <span className="font-mono">Istemci.exe</span>{' '}
+            otomatik derlenip açılır.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={handleDownloadAutoUpdater}
+            disabled={!cleanedSchoolCanvas}
+            className="inline-flex items-center gap-2 rounded-lg bg-[#16A34A] px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#15803D] disabled:opacity-50 whitespace-nowrap cursor-pointer"
+          >
+            {downloadedKey === 'auto-updater' ? (
+              <Check className="h-4 w-4" />
+            ) : (
+              <Zap className="h-4 w-4" />
+            )}
+            {downloadedKey === 'auto-updater'
+              ? 'herseyi_guncelle.ps1 İndirildi'
+              : 'herseyi_guncelle.ps1 İndir'}
+          </button>
+
+          <button
+            type="button"
+            onClick={handleCopyRunCmd}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-800 transition-colors hover:bg-slate-100 whitespace-nowrap cursor-pointer"
+          >
+            {downloadedKey === 'run-cmd' ? (
+              <Check className="h-3.5 w-3.5 text-emerald-600" />
+            ) : (
+              <Copy className="h-3.5 w-3.5" />
+            )}
+            {downloadedKey === 'run-cmd' ? 'Komut Kopyalandı' : 'Çalıştırma Komutunu Kopyala'}
           </button>
         </div>
       </div>
@@ -349,6 +447,115 @@ export const LogoStudioView: React.FC<LogoStudioViewProps> = ({
             )}
             {downloadedKey === 'meb-only' ? 'İndirildi' : 'Net MEB Logosu PNG'}
           </button>
+        </div>
+      </div>
+
+      {/* Extra Wide Institutional Banner Studio */}
+      <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-slate-50 px-5 py-3.5">
+          <div>
+            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+              <span className="font-semibold text-slate-900">Ekstra Geniş Kurumsal Banner</span>
+              <span aria-hidden="true">·</span>
+              <span className="font-mono tabular-nums">
+                {wideBannerCanvas ? `${wideBannerCanvas.width} × ${wideBannerCanvas.height} px` : '—'}
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>Sol MEB · Orta Tam Okul Adı · Sağ Okul Arması</span>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-800 cursor-pointer mr-2">
+              <input
+                type="checkbox"
+                checked={config.includeBannerInExe}
+                onChange={(e) => update('includeBannerInExe', e.target.checked)}
+                className="h-4 w-4 rounded border-slate-300 accent-[#16A34A]"
+              />
+              Uygulamaya (herseyi_guncelle.ps1) Dahil Et
+            </label>
+
+            <button
+              type="button"
+              onClick={handleExportWideBanner}
+              disabled={!wideBannerCanvas}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#1E3A8A] px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#172D6B] disabled:opacity-50 whitespace-nowrap cursor-pointer"
+            >
+              {downloadedKey === 'wide-banner' ? (
+                <Check className="h-3.5 w-3.5" />
+              ) : (
+                <Download className="h-3.5 w-3.5" />
+              )}
+              {downloadedKey === 'wide-banner' ? 'Banner İndirildi' : 'Geniş Banner PNG İndir'}
+            </button>
+          </div>
+        </div>
+
+        <div className="bg-[#0B1324] p-4 sm:p-5 overflow-x-auto">
+          <canvas
+            ref={wideBannerPreviewRef}
+            className="w-full h-auto rounded border border-slate-700/60"
+          />
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 border-t border-slate-200 bg-slate-50 px-5 py-4 md:grid-cols-12">
+          <div className="md:col-span-5">
+            <label className="block text-xs font-medium text-slate-700 mb-1">
+              Banner Alt Etkinlik Yazısı
+            </label>
+            <input
+              type="text"
+              value={config.bannerEventText}
+              onChange={(e) => update('bannerEventText', e.target.value)}
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 focus:border-[#1E3A8A] focus:outline-none"
+            />
+          </div>
+
+          <div className="md:col-span-4">
+            <label className="block text-xs font-medium text-slate-700 mb-1">
+              Banner Renk Teması
+            </label>
+            <div className="flex gap-1 rounded-lg bg-slate-200/80 p-1">
+              {(
+                [
+                  ['navy-gold', 'Lacivert & Altın'],
+                  ['olive-navy', 'Zeytin & Lacivert'],
+                  ['meb-crimson', 'MEB Kırmızı'],
+                ] as [BannerTheme, string][]
+              ).map(([val, lbl]) => (
+                <button
+                  key={val}
+                  type="button"
+                  onClick={() => update('bannerTheme', val)}
+                  className={`flex-1 rounded-md px-2 py-1 text-[11px] font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                    config.bannerTheme === val
+                      ? 'bg-white text-slate-900 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  {lbl}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="md:col-span-3">
+            <div className="flex items-center justify-between text-xs mb-1.5">
+              <span className="font-medium text-slate-700">Uygulama İçi Yükseklik</span>
+              <span className="font-mono tabular-nums font-semibold text-slate-900">
+                {config.bannerHeightPx} px
+              </span>
+            </div>
+            <input
+              type="range"
+              min={68}
+              max={132}
+              value={config.bannerHeightPx}
+              onChange={(e) => update('bannerHeightPx', Number(e.target.value))}
+              className="w-full accent-[#1E3A8A] cursor-pointer"
+            />
+          </div>
         </div>
       </div>
 
